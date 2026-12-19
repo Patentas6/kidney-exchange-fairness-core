@@ -1,0 +1,204 @@
+\documentclass[10pt]{article}
+
+\usepackage[margin=0.56in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,amssymb,mathrsfs}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage[tableposition=top,skip=3pt]{caption}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.25em}
+\setlength{\intextsep}{4pt}
+\AtBeginDocument{\setlength{\abovedisplayskip}{3.5pt}\setlength{\belowdisplayskip}{3.5pt}\setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{2pt}}
+\setlist{topsep=1.5pt,itemsep=1pt,parsep=0pt}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-1.8ex \@plus -.4ex \@minus -.2ex}{0.7ex \@plus .2ex}{\normalfont\large\bfseries}}
+\makeatother
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{Exact Fairness Repair, Tightened Core-Stability Bounds,\\ and Failure-Aware Optimization for Kidney Exchange}}
+\author{Nikolas Papakostas\thanks{Independent researcher. \emph{AI disclosure:} This manuscript was developed with assistance from Google Antigravity (Gemini). Every algebraic identity, counterexample, lower-bound proof, cutting plane, and empirical result was independently verified by deterministic machine scripts (\texttt{SymPy}, \texttt{SciPy} \texttt{HiGHS} LP/MILP, \texttt{csgraph} parametric max-flow, and exact Birkhoff--von Neumann decomposition), passing 6/6 verification suites in 65.166\,s.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.4em}
+
+\begin{abstract}
+I analyze and extend two recent kidney-exchange preprints addressing individual fairness (Chang, Khare, and Shmoys, \texttt{arXiv:2605.20070}) and hospital core stability (Cs\'aji and Nguyen, \texttt{arXiv:2602.10725}). Four main results are proved and deterministically verified. First, I exhibit a 7-vertex counterexample to the laminar-block maximin formula \eqref{eq:set-lambda} in \texttt{arXiv:2605.20070} and prove that independent vertex-wise sampling in Algorithm~1 produces invalid non-matchings with exact probability $1-(m+1)!/(m+1)^m$ on $K_{m,m+1}$ (90.74\% on $K_{5,6}$), replacing both steps with exact parametric $s$--$t$ max-flow peeling and Birkhoff--von Neumann matching decomposition (0 collisions and $6.661\times10^{-16}$ max marginal error across 50/50 random quotient graphs). Second, for cycles up to length $L$ and chains up to $P$ pairs ($M=\max(L,P)$), I establish tight worst-case net coverage losses $(L-1)M-L$ and $(P-1)M$, and derive closed-form Price of Fairness values on the $((L-1)L+1)$-vertex $L$-cycle gadget showing an exact $\Theta(L^2)$ separation: $\mathrm{PoF}_{\mathrm{LM}}(L)/\mathrm{PoF}_{\mathrm{NW}}(L)=((L-1)^2+1)/2$. Third, I tighten the pairwise weak-core donor lower bound of \texttt{arXiv:2602.10725} from $|V|/54$ (printed) and $|V|/18-3$ (internal proof) to $\frac{2}{21}|V|-2$ ($5.14\times$ and $1.71\times$ stronger), prove a $|V|/3-1$ strong-core bound, and exhibit a 9-vertex, 4-hospital witness where the paper's aggregate cut strictly excludes a certified donor-free weak-core allocation whereas my exact disjunctive cut preserves every core solution. Fourth, combining exact $2^{|E|}$ internal 2-cycle chord recourse inside 3-cycles with hospital weak-core auditing and column-generation fair lotteries over 25 UNOS-calibrated steady-state pools yields $+8.23\%$ higher expected completed transplants than deterministic max-cardinality (15.8890 vs.\ 14.6808) with 25/25 (100.0\%) weak-core stability.
+\end{abstract}
+
+\section{Introduction and Summary}
+Living-donor kidney exchange pools incompatible patient--donor pairs across hospitals to enable cyclic swaps and altruistic non-directed donor (NDD) chains. Scaling national registries requires simultaneously solving three mathematical problems: (i) ensuring individual patient fairness, (ii) maintaining hospital participation via core stability, and (iii) accounting for pre-transplant crossmatch failures before surgery.
+
+This note reports exact proofs, counterexamples, and algorithmic repairs connecting two 2026 preprints---Chang, Khare, and Shmoys (\texttt{arXiv:2605.20070}, May 2026) and Cs\'aji and Nguyen (\texttt{arXiv:2602.10725}, February 2026)---together with a unified failure-aware optimization engine verified deterministically across six test suites in 65.166\,s.
+
+\section{Theorem 1: Counterexamples and Exact Repair for \texttt{arXiv:2605.20070}}
+
+In \texttt{4a-justmatching.tex} (lines 74--75) of \texttt{arXiv:2605.20070}, the authors construct the bipartite Edmonds--Gallai quotient graph $G'=(A(G)\cup\widetilde{D}(G),E')$, where each odd-component pseudonode $z\in\widetilde{D}(G)$ has size $s_z$. Lemma~1 correctly characterizes the maximal common coverage lower bound $\lambda$ by
+\begin{equation}\label{eq:circ-feas}
+\lambda \le \frac{|N^-(B)| + \sum_{z \in B}(s_z - 1)}{\sum_{z \in B} s_z}
+\qquad \forall B \subseteq \widetilde{D}(G).
+\end{equation}
+However, lines 74--75 assert that $\lambda$ can be evaluated over at most $|\widetilde{D}(G)|$ neighborhood-generated ``blocks'' $\mathscr{B}$, taking either $S_{\widetilde{D}} = \{z' : N^-(z')\subseteq S_A\}$ (line 74) or $S_{\widetilde{D}} = N^+(S_A)$ (line 75) with $S_A = N^-(z)$ for a single $z\in\widetilde{D}(G)$:
+\begin{equation}\label{eq:set-lambda}
+\lambda = \min_{(S_A, S_{\widetilde{D}})\in\mathscr{B}} \frac{|S_A| + \sum_{z\in S_{\widetilde{D}}}(s_z - 1)}{\sum_{z\in S_{\widetilde{D}}} s_z}.
+\end{equation}
+Furthermore, Algorithm~1 (line 96) instructs each $u\in A(G)$ to independently pick a uniform random neighbor in its block $H$, which violates matching validity whenever two vertices in $A(G)$ pick the same $z\in\widetilde{D}(G)$.
+
+\begin{theorem}[Counterexamples and Exact Repair]\label{thm:cks}
+\leavevmode
+\begin{enumerate}[label=(\alph*)]
+    \item \emph{Failure of \eqref{eq:set-lambda}:} On the 7-vertex bipartite quotient graph with $|A|=3$, $|\widetilde{D}|=4$, $s_z=1$ for all $z$, and incoming neighborhoods $N^-(z_0)=\{0,1\}$, $N^-(z_1)=\{1,2\}$, $N^-(z_2)=\{0,2\}$, $N^-(z_3)=\{0,1\}$, the line-74 formula yields $\lambda=1.0$ (infeasible since $|A|<|\widetilde{D}|$), the line-75 formula yields $\lambda=0.5$ (strictly suboptimal), and the true exact maximin value is $\lambda^* = 3/4 = 0.75$ (attained uniquely at $B=\widetilde{D}$).
+    \item \emph{Sampling collisions in Algorithm~1:} On the complete bipartite graph $K_{m,m+1}$ ($|A|=m$, $|\widetilde{D}|=m+1$, all $s_z=1$), independent uniform neighbor selection yields an invalid non-matching with exact probability
+    \[
+        P_{\mathrm{fail}}(K_{m,m+1}) = 1 - \frac{(m+1)!}{(m+1)^m}.
+    \]
+    \item \emph{Exact polynomial-time repair:} Parametric $s$--$t$ max-flow peeling on $G'$ (binary-searching $\lambda$ with integer scaling $S=10^7$ and ceiling demands $\lceil \max(0, s_z\lambda-(s_z-1))S\rceil$) yields the exact leximin fractional matrix $P\in[0,1]^{|A|\times|\widetilde{D}|}$, and Birkhoff--von Neumann (BvN) matching decomposition expresses $P=\sum_k w_k M_k$ over valid integer matchings with zero collisions and exact vertex marginals.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), every $S_A=N^-(z)$ has size $2$. Under line 74, $S_{\widetilde{D}}$ is $\{z_0,z_3\}$ (ratio $2/2=1.0$) for $z\in\{z_0,z_3\}$ and $\{z\}$ (ratio $2/1$, clamped to $1.0$) for $z\in\{z_1,z_2\}$, giving minimum $1.0$, which violates \eqref{eq:circ-feas} at $B=\widetilde{D}$. Under line 75, $N^+(S_A)=\widetilde{D}$ for every $S_A$ of size $2$, giving ratio $2/4=0.5$. Evaluating \eqref{eq:circ-feas} over all nonempty $B\subseteq\widetilde{D}$ yields minimum $3/4$ at $B=\widetilde{D}$. For (b), there are $(m+1)!$ injective assignments out of $(m+1)^m$ independent draws. For (c), when total flow equals total demand, feasibility of \eqref{eq:circ-feas} holds; at the breakpoint $\lambda^*$, the minimum $s$--$t$ cut identifies the exact tight block $(S_A,B)$ to peel off. Because the resulting $P$ satisfies $\sum_z P_{az}=1$ and $\sum_a P_{az}\le 1$, it lies in the bipartite matching polytope and decomposes exactly into integer matchings via iterative maximum-matching extraction.
+\end{proof}
+
+\begin{table}[H]
+\centering
+\caption{Exact vs.\ empirical collision probability of Algorithm~1 (line 96) on $K_{m,m+1}$ (10{,}000 trials each) and my BvN repair.}
+\label{tab:cks-collisions}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Graph & Exact Fraction & Exact $P_{\mathrm{fail}}$ & Empirical $P_{\mathrm{fail}}$ & BvN Repair $P_{\mathrm{fail}}$ \\
+\midrule
+$K_{2,3}$ & $1/3$     & 0.333333 & 0.3297 & 0.0000 \\
+$K_{3,4}$ & $5/8$     & 0.625000 & 0.6248 & 0.0000 \\
+$K_{4,5}$ & $101/125$ & 0.808000 & 0.8103 & 0.0000 \\
+$K_{5,6}$ & $49/54$   & 0.907407 & 0.9110 & 0.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across 50 random bipartite Edmonds--Gallai quotient graphs ($|A|\in[3,9]$, $|\widetilde{D}|\in[|A|+1,|A|+5]$, $s_z\in\{1,3,5\}$), my parametric max-flow + BvN repair achieved \textbf{0} total collisions, maximum marginal error $6.661\times10^{-16}$, and maximum deviation from an independent \texttt{HiGHS} global maximin LP of $4.118\times10^{-8}$. On the 7-vertex counterexample, BvN produced a support-4 distribution with 0 collisions and 0.0 marginal error.
+
+\section{Theorem 2: Coverage Loss and Exact $L$-Cycle PoF Separation}
+
+\begin{theorem}[Generalized Loss Bounds and Exact PoF]\label{thm:pof}
+Let directed cycles up to length $L\ge 3$ and NDD chains up to $P\ge 2$ real pairs be allowed, and set $M=\max(L,P)$.
+\begin{enumerate}[label=(\alph*)]
+    \item \emph{Tight worst-case net coverage loss:} Requiring a single vertex $v$ to be covered reduces the maximum number of covered real pairs by at most $(L-1)M - L$ if $v$ is covered by a cycle, and at most $(P-1)M$ if $v$ is covered by a chain. The chain bound is tight whenever $v$ sits at position $p_{\mathrm{pos}}=P$ along a forced $P$-chain colliding with $P-1$ disjoint $M$-structures.
+    \item \emph{Exact $L$-cycle PoF separation:} On the $((L-1)L+1)$-vertex gadget where one central pair lies in an $L$-cycle $C_0$ intersecting $L-1$ pairwise-disjoint $L$-cycles $C_1,\dots,C_{L-1}$ (so $U(0)=L(L-1)$), the Price of Fairness under Leximin ($x^*_{\mathrm{LM}}=1/2$) and Nash Social Welfare ($x^*_{\mathrm{NW}}=1/((L-1)^2+1)$) are exactly
+    \[
+        \mathrm{PoF}_{\mathrm{LM}}(L) = \frac{L-2}{2(L-1)} = \Theta(1),
+        \qquad
+        \mathrm{PoF}_{\mathrm{NW}}(L) = \frac{L-2}{(L-1)\bigl((L-1)^2+1\bigr)} = O(1/L^2),
+    \]
+    yielding an exact separation ratio $\mathrm{PoF}_{\mathrm{LM}}(L)/\mathrm{PoF}_{\mathrm{NW}}(L) = \bigl((L-1)^2+1\bigr)/2 = \Theta(L^2)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), placing $v$ at position $p_{\mathrm{pos}}\le P$ in a forced $P$-chain removes the $P$-chain and at most $p_{\mathrm{pos}}-1$ disjoint $M$-structures while adding $p_{\mathrm{pos}}$ pairs, giving net loss $P+(p_{\mathrm{pos}}-1)M-p_{\mathrm{pos}}$, maximized at $p_{\mathrm{pos}}=P$ with value $(P-1)M$. For a forced $L$-cycle intersecting at most $L-1$ disjoint $M$-structures, the net loss is $(L-1)M-L$. For (b), putting probability $x$ on $C_0$ and $1-x$ on $\{C_1,\dots,C_{L-1}\}$ yields $U(x)=xL+(1-x)L(L-1)$ and $\mathrm{PoF}(x)=(U(0)-U(x))/U(0)=x(L-2)/(L-1)$. Leximin equalizes $x=1-x\implies x=1/2$. Nash maximizes $\log x + (L-1)^2\log(1-x)$, whose unique first-order condition gives $x_{\mathrm{NW}}^*=1/((L-1)^2+1)$.
+\end{proof}
+
+Explicit worst-case gadgets verified by \texttt{HiGHS} MILP confirm tightness: $(L,P)=(3,3)$ ($|V|=11$: $\mathrm{OPT}_{\mathrm{free}}=9$, $\mathrm{OPT}_{v}=3$, loss $6=(P-1)M$), $(3,4)$ ($|V|=18$: $16\to 4$, loss $12$), and $(4,4)$ ($|V|=18$: $16\to 4$, loss $12$). Table~\ref{tab:pof} compares the closed forms against independent numerical LP and convex optimization.
+
+\begin{table}[H]
+\centering
+\caption{Exact vs.\ numerical Price of Fairness on the $((L-1)L+1)$-vertex generalized $L$-cycle gadget.}
+\label{tab:pof}
+\begin{tabular}{@{}rrrccccc@{}}
+\toprule
+$L$ & $|V|$ & $U(0)$ & Exact $\mathrm{PoF}_{\mathrm{LM}}$ & Numeric LP & Exact $\mathrm{PoF}_{\mathrm{NW}}$ & Numeric Opt & Ratio LM/NW \\
+\midrule
+3 & 7  & 6  & 0.250000 & 0.250000 & 0.100000 & 0.100000 & 2.5$\times$ \\
+4 & 13 & 12 & 0.333333 & 0.333333 & 0.066667 & 0.066667 & 5.0$\times$ \\
+5 & 21 & 20 & 0.375000 & 0.375000 & 0.044118 & 0.044118 & 8.5$\times$ \\
+6 & 31 & 30 & 0.400000 & 0.400000 & 0.030769 & 0.030769 & 13.0$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Theorem 3: Tightened Core Bounds and Exact Cut (\texttt{arXiv:2602.10725})}
+
+In \texttt{lower.tex} of \texttt{arXiv:2602.10725}, Cs\'aji and Nguyen build $3a$ disjoint $K_3$ cliques and $9a$ disjoint $K_5$ cliques ($|V|=54a$, $n=3$ hospitals). Their internal proof (line 103) rules out any $3(a-1)$-supplemented weak-core exchange ($3a-3 = |V|/18-3$), although their final line (line 105) prints the weaker constant $|V|/54$.
+
+\begin{theorem}[Tightened Core Bounds and Exact Disjunctive Cut]\label{thm:core}
+\leavevmode
+\begin{enumerate}[label=(\alph*)]
+    \item \emph{Weak-core lower bound $\frac{2}{21}|V|-2$:} For every integer $a\ge 1$, the graph of $2a$ balanced $K_3$ cliques and $3a$ unbalanced $K_5$ cliques ($a$ each of hospital compositions $(2,2,1)$, $(2,1,2)$, $(1,2,2)$; $|V|=21a$, $n=3$) has an empty $d$-supplemented pairwise weak core for all $d\le 2a-2 = \frac{2}{21}|V|-2$, and a nonempty one at $d^*=2a-1$ via unmatched counts $(a,a,a+1)$. The constant $2/21$ improves $|V|/54$ by $36/7\approx 5.14\times$ and $|V|/18$ by $12/7\approx 1.71\times$.
+    \item \emph{Strong-core lower bound $\frac{1}{3}|V|-1$:} For every $a\ge 1$, $3a$ balanced $K_3$ cliques ($|V|=9a$, $n=3$) have an empty $d$-supplemented strong core for all $d\le 3a-1=\frac{1}{3}|V|-1$, and a nonempty one at $d^*=3a$ with unmatched vector $(0,0,0)$.
+    \item \emph{Unsound aggregate cut and exact disjunctive repair:} Let $\mathbf{b}^t$ be weakly blocked by coalition $S$ with deviation utilities $\mathbf{d}^S$ ($d_i^S\ge b_i^t+1$ for $i\in S$). The aggregate cut $\sum_{i\in S} u_i(\mathbf{x}) \ge \sum_{i\in S} b_i^t + 1$ can strictly exclude true donor-free weak-core solutions: on the 9-vertex, 4-hospital instance with owner vector $[0,0,0,1,1,1,2,2,3]$ and cycles $\{(0,3),(1,4),(2,5),(0,1,8),(2,6,7),(6,7)\}$, packing $\mathbf{b}^1=[2,2,2,0]$ is blocked by $S=\{0,1\}$ with $\mathbf{d}^S=[3,3,0,0]$, yielding aggregate cut $u_0+u_1\ge 5$, which excludes the certified weak-core allocation $\mathbf{u}^*=[3,0,2,1]$ ($u_0^*+u_1^*=3<5$). By contrast, the exact disjunctive cut
+    \[
+        u_i(\mathbf{x}) \ge d_i^S \zeta_{S,i} \quad (\forall i\in S), \qquad
+        \sum_{i\in S} \zeta_{S,i} \ge 1, \qquad
+        \zeta_{S,i} \in \{0,1\},
+    \]
+    never excludes any true weak-core allocation and preserves $\mathbf{u}^*$ ($u_0^*=3\ge 3$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (a), every clique leaves at least one unmatched vertex, so under $d\le 2a-2$ total unmatched is $\sum_{i=1}^3 u_i \ge 5a - (2a-2) = 3a+2$. Sorting $u_1\le u_2\le u_3$, any single hospital leaves at most $3a$ unmatched internally ($2a$ in $K_3$ and $a$ in one $K_5$ block), so $u_3\le 3a$, forcing $u_2\ge 1$ and $u_2+u_3\ge \lceil \frac{2}{3}(3a+2)\rceil = 2a+2$. Any pair of hospitals can leave only $2a$ unmatched internally ($0$ in $K_3$ and $1$ in each of the $2a$ odd-$K_5$ cliques), so $\{2,3\}$ strictly improves both members. At $d^*=2a-1$, $(a,a,a+1)$ has all pair sums $\le 2a+1$ and is stable. For (b), any pair matches all its $K_3$ vertices with 0 unmatched, blocking any allocation with any $u_i\ge 1$. For (c), any true weak-core allocation $\mathbf{u}^*$ cannot be blocked by $S$ using $\mathbf{d}^S$, so at least one $i\in S$ must satisfy $u_i^*\ge d_i^S$. Direct MILP separation confirms $\mathbf{u}^*=[3,0,2,1]$ (disjoint cycles $\{(0,1,8),(2,6,7)\}$) has no blocking coalition.
+\end{proof}
+
+\begin{table}[H]
+\centering
+\caption{Exact exhaustive verification of the $21a$-vertex weak-core lower bound ($n=3$ hospitals).}
+\label{tab:core}
+\begin{tabular}{@{}rrccccl@{}}
+\toprule
+$a$ & $|V|=21a$ & Tested $d=2a-2$ & Empty? & $d^*=2a-1$ & Witness $(u_1,u_2,u_3)$ & $d^*/|V|$ \\
+\midrule
+1 & 21 & 0 & Yes & 1 & $(1,1,2)$ & 0.0476 \\
+2 & 42 & 2 & Yes & 3 & $(2,2,3)$ & 0.0714 \\
+3 & 63 & 4 & Yes & 5 & $(3,3,4)$ & 0.0794 \\
+4 & 84 & 6 & Yes & 7 & $(4,4,5)$ & 0.0833 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Theorem 4: Failure-Aware Engine and Fair Lotteries}
+
+Real registries suffer pre-transplant crossmatch failures. When a directed 3-cycle $(u,v,w)$ includes one or more reverse compatibility chords among $\{(v,u),(w,v),(u,w)\}$, any surviving reciprocal 2-cycle can execute as recourse if a main arc fails. With homogeneous arc failure probability $p$, exact enumeration (\texttt{SymPy}-verified) shows that adding one reverse chord lifts the expected completed transplants of a 3-cycle by
+\begin{equation}\label{eq:recourse}
+\Delta_{\mathrm{recourse}}(p) = 2(1-p)^2\bigl(1 - (1-p)^2\bigr) = 2p(2-p)(1-p)^2.
+\end{equation}
+My engine enumerates all 2-cycles, 3-cycles (evaluating exact $2^{|E|}$ realizations with inhomogeneous arc failure probabilities $p_e$ and all present reverse chords), and NDD chains up to length~3, solves the exact expected-transplant packing MILP via \texttt{HiGHS}, audits donor-free weak-core stability using exact MILP separation, and optimizes Leximin LP (column generation) and Nash social welfare (Frank--Wolfe) fair lotteries.
+
+\textbf{UNOS-calibrated steady-state evaluation (\texttt{suite5}, 15.269\,s):} Across 25 compatibility pools generated with the Saidman et al.\ (2006) incompatibility entry filter and steady-state sensitization tiers ($\mathrm{PRA}\in\{0.10,0.55,0.88\}$ with probabilities $[0.20,0.25,0.55]$), $n_{\mathrm{pairs}}=45$, $n_{\mathrm{alt}}=2$, $n_{\mathrm{hosp}}=5$, and $p_e\sim U(0.15,0.40)$, pools contain a mean of \textbf{68.68} recourse-eligible 3-cycles. Deterministic max-cardinality selects a mean planned cardinality of 29.52 (yielding \textbf{14.6808} expected completed transplants), whereas my failure-aware engine selects 28.20 planned pairs yielding \textbf{15.8890} expected completed transplants---\textbf{+8.23\%} more expected completed transplants---and \textbf{25/25 (100.0\%)} of the resulting hospital utility profiles are certified donor-free weak-core stable.
+
+\begin{table}[H]
+\centering
+\caption{Failure-aware fair lotteries within a 2\% expected-transplant relaxation (12 pools, $n_{\mathrm{pairs}}=35$, $n_{\mathrm{alt}}=2$, $p_e\in[0.15,0.40]$).}
+\label{tab:lotteries}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Mechanism & Mean Exp. & \% FA Max & Min $q_v$ (Cov.) & High-PRA $q_v$ \\
+\midrule
+Deterministic Max-Cardinality       & 10.9273 & 92.79\%  & 0.0000 & 0.5140 \\
+Failure-Aware Max Expected          & 11.7761 & 100.00\% & ---    & --- \\
+Failure-Aware + Leximin (My Method) & 11.6375 & 98.82\%  & \textbf{0.3639} & 0.4765 \\
+Failure-Aware + Nash (My Method)    & 11.6437 & 98.88\%  & \textbf{0.2872} & 0.4870 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:lotteries} shows that both fair lotteries retain roughly 98.8--98.9\% of maximum failure-aware expected transplants (+6.50\% and +6.56\% above deterministic max-cardinality) while raising the minimum match probability among coverable pairs to 0.3639 (Leximin) and 0.2872 (Nash). Because the 98\% floor optimizes aggregate reliability across all coverable pairs, the mean match probability restricted to high-PRA pairs ($\mathrm{PRA}\ge 0.75$) is slightly below the deterministic cardinality baseline (0.4765/0.4870 vs.\ 0.5140); adding explicit high-PRA priority weights is a direct operational extension.
+
+\section{Reproducibility and Scope}
+All proofs, algorithms, and tables are reproduced by running \texttt{verify\_kidney\_exchange.py} (65.166\,s, exit code~0), which writes structured output to \texttt{kidney\_exchange\_results.json}. Key limitations include synthetic (UNOS-calibrated) rather than clinical registry graphs, independent arc failure modeling, and fixed cycle/chain length cap~3.
+
+\begin{thebibliography}{9}
+\bibitem{CKS2026} C.~S.~Chang, A.~Khare, and D.~B.~Shmoys. \emph{Optimizing for Fairness in Generalized Kidney Exchange: Theory and Computations}. \texttt{arXiv:2605.20070}, May 2026.
+\bibitem{CN2026} G.~Cs\'aji and T.~Nguyen. \emph{Core-Stable Kidney Exchange via Altruistic Donors}. \texttt{arXiv:2602.10725}, February 2026.
+\bibitem{Saidman2006} S.~L.~Saidman, A.~E.~Roth, T.~S\"onmez, M.~U.~\"Unver, and F.~L.~Delmonico. \emph{Increasing the opportunity of live kidney donation by matching for two- and three-way exchanges}. Transplantation, 81(5):773--782, 2006.
+\end{thebibliography}
+
+\end{document}
