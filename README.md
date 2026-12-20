@@ -1,5 +1,7 @@
 # Exact Fairness Repair, Tightened Core-Stability Bounds, and Failure-Aware Optimization for Kidney Exchange
 
+**Author:** Nikolas Panayiotou (Technical University of Munich)
+
 Self-contained proofs, counterexamples, algorithmic repairs, and deterministic verification scripts addressing two 2026 kidney-exchange preprints:
 
 - Chang, Khare, and Shmoys, *Optimizing for Fairness in Generalized Kidney Exchange: Theory and Computations* (`arXiv:2605.20070`, May 2026)
