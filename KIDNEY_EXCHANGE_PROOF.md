@@ -1,6 +1,6 @@
 # Exact Fairness Repair, Tightened Core-Stability Bounds, and Failure-Aware Optimization for Kidney Exchange
 
-*Author:* Nikolas Panayiotou (Technical University of Munich)  
+*Author:* Nikolas Panayiotou (Independent researcher)  
 *Independent Mathematical Verification & Algorithmic Report*  
 *AI Disclosure:* This manuscript was developed with assistance from **Google Antigravity (Gemini)**. Every algebraic identity, counterexample, combinatorial lower bound, optimization cut, and empirical benchmark reported below was independently verified by deterministic symbolic and numerical scripts (`SymPy`, `SciPy` `HiGHS` LP/MILP, `csgraph` parametric max-flow, and exact Birkhoff–von Neumann decomposition) in [verify_kidney_exchange.py](verify_kidney_exchange.py), passing 6/6 verification suites in `65.166 s` ([kidney_exchange_results.json](kidney_exchange_results.json)).
 
