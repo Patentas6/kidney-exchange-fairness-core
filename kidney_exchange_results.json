@@ -12,7 +12,7 @@
     "pof_nw_formula": "(L - 2)/((L - 1)*((L - 1)**2 + 1))",
     "pof_ratio_formula": "(L - 1)**2/2 + 1/2",
     "recourse_gain_1chord": "2*(1 - (p - 1)**2)*(p - 1)**2",
-    "elapsed_s": 0.243
+    "elapsed_s": 0.288
   },
   "suite2_cks_repair": {
     "passed": true,
@@ -49,10 +49,10 @@
     "stress_50_graphs": {
       "n_graphs": 50,
       "total_collisions": 0,
-      "max_marginal_err": 6.661338147750939e-16,
-      "max_min_lambda_lp_err": 4.117726559726975e-08
+      "max_marginal_err": 2.942091015256665e-15,
+      "max_min_lambda_lp_err": 1.1102230246251565e-16
     },
-    "elapsed_s": 1.109
+    "elapsed_s": 0.537
   },
   "suite3_coverage_and_pof": {
     "passed": true,
@@ -61,6 +61,8 @@
         "L": 3,
         "P": 3,
         "n_vertices": 11,
+        "n_real_pairs": 10,
+        "extra_ndds": 0,
         "opt_free": 9,
         "opt_with_v": 3,
         "actual_loss": 6,
@@ -69,7 +71,9 @@
       {
         "L": 3,
         "P": 4,
-        "n_vertices": 18,
+        "n_vertices": 21,
+        "n_real_pairs": 17,
+        "extra_ndds": 3,
         "opt_free": 16,
         "opt_with_v": 4,
         "actual_loss": 12,
@@ -79,6 +83,8 @@
         "L": 4,
         "P": 4,
         "n_vertices": 18,
+        "n_real_pairs": 17,
+        "extra_ndds": 0,
         "opt_free": 16,
         "opt_with_v": 4,
         "actual_loss": 12,
@@ -279,7 +285,7 @@
     "core_checked": 25,
     "core_stable_fa_count": 25,
     "core_stable_fa_pct": 100.0,
-    "elapsed_s": 15.269
+    "elapsed_s": 18.529
   },
   "suite6_fair_lotteries": {
     "passed": true,
@@ -289,13 +295,13 @@
     "mean_exp_det_card": 10.927293049051876,
     "mean_exp_fa_max": 11.776140943511663,
     "mean_exp_leximin": 11.637510941527609,
-    "mean_exp_nash": 11.643707300070139,
+    "mean_exp_nash": 11.640097464446471,
     "mean_min_q_leximin": 0.36388888888888893,
-    "mean_min_q_nash": 0.28719251065221757,
+    "mean_min_q_nash": 0.29968771628610885,
     "mean_high_pra_match_det": 0.5140366446277963,
     "mean_high_pra_match_lex": 0.4765062084636837,
-    "mean_high_pra_match_nash": 0.48701173093884015,
-    "elapsed_s": 48.534
+    "mean_high_pra_match_nash": 0.48788332671485807,
+    "elapsed_s": 74.002
   },
-  "total_elapsed_s": 65.166
+  "total_elapsed_s": 93.368
 }

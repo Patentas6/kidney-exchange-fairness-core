@@ -411,8 +411,8 @@ def suite6_fair_lotteries() -> Dict[str, object]:
             continue
         # Allow a tiny 2% expected-transplant relaxation to unlock individual fairness!
         floor_w = 0.98 * float(sol_exp["exp_transplants"])
-        res_lex = solve_fair_lottery_cg(st, n_pairs, kep["n_total"], objective="leximin", min_exp_w=floor_w, max_iters=15)
-        res_nash = solve_fair_lottery_cg(st, n_pairs, kep["n_total"], objective="nash", min_exp_w=floor_w, max_iters=15)
+        res_lex = solve_fair_lottery_cg(st, n_pairs, kep["n_total"], objective="maximin", min_exp_w=floor_w, max_iters=15)
+        res_nash = solve_fair_lottery_cg(st, n_pairs, kep["n_total"], objective="nash", min_exp_w=floor_w, max_iters=30)
 
         exp_det_card_list.append(float(sol_card["exp_transplants"]))
         exp_max_list.append(float(sol_exp["exp_transplants"]))

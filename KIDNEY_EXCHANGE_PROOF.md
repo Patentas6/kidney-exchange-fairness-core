@@ -2,7 +2,7 @@
 
 *Author:* Nikolas Panayiotou (Independent researcher)  
 *Independent Mathematical Verification & Algorithmic Report*  
-*AI Disclosure:* This manuscript was developed with assistance from **Google Antigravity (Gemini)**. Every algebraic identity, counterexample, combinatorial lower bound, optimization cut, and empirical benchmark reported below was independently verified by deterministic symbolic and numerical scripts (`SymPy`, `SciPy` `HiGHS` LP/MILP, `csgraph` parametric max-flow, and exact Birkhoff–von Neumann decomposition) in [verify_kidney_exchange.py](verify_kidney_exchange.py), passing 6/6 verification suites in `65.166 s` ([kidney_exchange_results.json](kidney_exchange_results.json)).
+*AI Disclosure:* This manuscript was developed with assistance from **Google Antigravity (Gemini)**. Every algebraic identity, counterexample, combinatorial lower bound, optimization cut, and empirical benchmark reported below was independently verified by deterministic symbolic and numerical scripts (`SymPy`, `SciPy` `HiGHS` LP/MILP, and exact Birkhoff–von Neumann decomposition) in [verify_kidney_exchange.py](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/verify_kidney_exchange.py), passing 6/6 verification suites in `93.368 s` ([kidney_exchange_results.json](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/kidney_exchange_results.json)).
 
 ---
 
@@ -10,10 +10,10 @@
 
 I analyze and extend two May/February 2026 kidney-exchange preprints that address the two central institutional barriers to scaling living-donor exchange registries: **individual fairness** (Chang, Khare & Shmoys, `arXiv:2605.20070`, *Optimizing for Fairness in Generalized Kidney Exchange: Theory and Computations*) and **hospital core stability** (Csáji & Nguyen, `arXiv:2602.10725`, *Core-Stable Kidney Exchange via Altruistic Donors*). I establish four theorems:
 
-1. **Theorem 1 — Counterexamples and Exact Repair for `arXiv:2605.20070`:** I disprove the laminar-block maximin formula `Eq. (set-lambda)` in `4a-justmatching.tex` (lines 74–75) via a 7-vertex bipartite quotient graph where the two definitions give `1.0` (infeasible) and `0.5` (suboptimal) while the exact maximin value is `0.75`. I also prove that independent vertex-wise sampling in `Algorithm 1` (line 96) produces invalid non-matchings (collisions) with exact probability $1 - (m+1)!/(m+1)^m$ on $K_{m,m+1}$ (`33.33%` on $K_{2,3}$ up to `90.74%` on $K_{5,6}$). I replace both steps with exact parametric $s$–$t$ max-flow peeling followed by exact Birkhoff–von Neumann (BvN) matching decomposition, achieving `0` collisions, maximum marginal error `6.661e-16`, and maximum LP optimality gap `4.118e-08` across 50/50 random Edmonds–Gallai quotient graphs.
+1. **Theorem 1 — Counterexamples and Exact Repair for `arXiv:2605.20070`:** I disprove the laminar-block maximin formula `Eq. (set-lambda)` in `4a-justmatching.tex` (lines 74–75) via a 7-vertex bipartite quotient graph where the two definitions give `1.0` (infeasible) and `0.5` (suboptimal) while the exact maximin value is `0.75`. I also prove that independent vertex-wise sampling in `Algorithm 1` (line 96) produces invalid non-matchings (collisions) with exact probability $1 - (m+1)!/(m+1)^m$ on $K_{m,m+1}$ (`33.33%` on $K_{2,3}$ up to `90.74%` on $K_{5,6}$). I replace both steps with deficit-parameterized exact `HiGHS` LP iterative peeling followed by exact Birkhoff–von Neumann (BvN) matching decomposition (dynamic Carathéodory cap $\max(2000, (N-1)^2+50)$), achieving `0` collisions, maximum marginal error `2.942e-15`, and maximum LP optimality gap `1.110e-16` across 50/50 random Edmonds–Gallai quotient graphs.
 2. **Theorem 2 — Generalized Cycle+Chain Coverage Loss and Exact $L$-Cycle Price of Fairness (PoF):** For allowed directed cycles up to length $L$ and non-directed donor (NDD) chains up to $P$ pairs ($M = \max(L,P)$), I prove tight worst-case net coverage losses $(L-1)M - L$ (cycle vertex) and $(P-1)M$ (chain vertex), verified tight via `HiGHS` MILP for $(L,P)\in\{(3,3),(3,4),(4,4)\}$. On the $((L-1)L+1)$-vertex generalized $L$-cycle gadget, I derive closed-form exact PoF values: $\mathrm{PoF}_{\mathrm{LM}}(L)=\frac{L-2}{2(L-1)}=\Theta(1)$ vs. $\mathrm{PoF}_{\mathrm{NW}}(L)=\frac{L-2}{(L-1)((L-1)^2+1)}=O(1/L^2)$, giving an exact separation ratio $\frac{(L-1)^2+1}{2}$ (`2.5x` at $L=3$, `5.0x` at $L=4$, `8.5x` at $L=5$, `13.0x` at $L=6$).
 3. **Theorem 3 — Tightened Core Lower Bounds and Exact Disjunctive Cut for `arXiv:2602.10725`:** Using $2a$ balanced $K_3$ cliques and $3a$ unbalanced $K_5$ cliques ($|V|=21a$, $n=3$ hospitals), I prove the donor-supplemented weak core is empty for every $d \le 2a - 2 = \frac{2}{21}|V|-2$ and nonempty at $d^* = 2a-1$. The leading constant $\frac{2}{21}$ improves the printed `|V|/54` statement (`lower.tex`, line 105) by $\frac{36}{7}\approx 5.14\times$ and the internal `3(d-1) = |V|/18 - 3` proof (`lower.tex`, line 103) by $\frac{12}{7}\approx 1.71\times$. For the strong core, $3a$ balanced $K_3$ cliques ($|V|=9a$) require $d \ge 3a = |V|/3$. On a 9-vertex, 4-hospital instance, I exhibit an explicit certified weak-core allocation `u* = [3, 0, 2, 1]` that Csáji & Nguyen's aggregate cut `u_0 + u_1 >= 5` strictly excludes (`3 < 5`), whereas my exact disjunctive cut `(u_0 >= 3) OR (u_1 >= 3)` preserves every true weak-core allocation.
-4. **Theorem 4 — Failure-Aware Expected-Transplant Engine with Internal 2-Cycle Recourse and Fair Lotteries:** Combining exact $2^{|E|}$ internal 2-cycle chord recourse inside 3-cycles (single-chord gain $2p(2-p)(1-p)^2$), hospital weak-core auditing, and column-generation / Frank–Wolfe fair lotteries within a `2%` expected-transplant relaxation, I evaluate 25 UNOS-calibrated steady-state compatibility pools (`n_pairs=45`, `n_alt=2`, `n_hosp=5`, failure probabilities in `[0.15, 0.40]`). Failure-aware optimization lifts mean expected completed transplants from `14.6808` (deterministic cardinality) to `15.8890` (`+8.23%`), with `68.68` recourse-eligible 3-cycles per pool and `25/25` (`100.0%`) donor-free weak-core stability. On 12 lottery pools (`n_pairs=35`, `n_alt=2`), Leximin and Nash lotteries retain `98.8%` and `98.9%` of maximum failure-aware expected transplants while lifting the minimum match probability among coverable pairs to `0.3639` (Leximin) and `0.2872` (Nash).
+4. **Theorem 4 — Failure-Aware Expected-Transplant Engine with Internal 2-Cycle Recourse and Fair Lotteries:** Combining exact $2^{|E|}$ internal 2-cycle chord recourse inside 3-cycles (single-chord gain $2p(2-p)(1-p)^2$), hospital weak-core auditing, and column-generation single-stage maximin / exact-line-search Frank–Wolfe Nash fair lotteries within a `2%` expected-transplant relaxation, I evaluate 25 UNOS-calibrated steady-state compatibility pools (`n_pairs=45`, `n_alt=2`, `n_hosp=5`, failure probabilities in `[0.15, 0.40]`). Failure-aware optimization lifts mean expected completed transplants from `14.6808` (deterministic cardinality) to `15.8890` (`+8.23%`), with `68.68` recourse-eligible 3-cycles per pool and `25/25` (`100.0%`) donor-free weak-core stability. On 12 lottery pools (`n_pairs=35`, `n_alt=2`), the Maximin and Nash lotteries retain `98.82%` and `98.85%` of maximum failure-aware expected transplants while lifting the minimum match probability among coverable pairs to `0.3639` (Maximin) and `0.2997` (Nash).
 
 ---
 
@@ -54,14 +54,15 @@ $$P_{\text{fail}}(K_{m,m+1}) = 1 - \frac{(m+1)!}{(m+1)^m}.$$
 | $K_{4,5}$ | `101/125` | `0.808000` | `0.8103` | `0.0000` |
 | $K_{5,6}$ | `49/54` | `0.907407` | `0.9110` | `0.0000` |
 
-### 1.3 Exact Polynomial-Time Repair: Parametric Max-Flow Peeling + BvN Decomposition
+### 1.3 Exact Polynomial-Time Repair: Deficit-Parameterized LP Peeling + BvN Decomposition
 
-1. **Exact Maximin Peeling:** Fix an integer scaling factor $S = 10^7$ and binary-search $\lambda \in [0, 1]$ for the feasibility of the $s$–$t$ flow network where each $a\in A$ has supply $S$, each $z\in\widetilde{D}$ has demand $\lceil \max(0, s_z\lambda - (s_z - 1)) \cdot S \rceil$ and total capacity $S$, and edges $(a,z)\in E'$ carry capacity $S$. Whenever the max-flow equals the total demand, $\lambda$ is feasible; at termination, the minimum $s$–$t$ cut identifies the exact tight bottleneck block $(S_A, B)$ with $\lambda^*$. I record the block fractional edge matrix $P_{a,z}$ from the residual flow, remove $(S_A, B)$, and repeat until $G'$ is empty.
-2. **Exact Valid Matching Decomposition:** Because the resulting fractional matrix $P \in [0,1]^{|A|\times|\widetilde{D}|}$ satisfies $\sum_z P_{az} = 1$ and $\sum_a P_{az} \le 1$, it lies in the bipartite matching polytope. I decompose $P = \sum_k w_k M_k$ into a convex combination of valid integer matchings $M_k$ via iterative augmenting-path / maximum-matching extraction (Birkhoff–von Neumann decomposition). Sampling $M_k$ with probability $w_k$ guarantees **zero collisions** and preserves every vertex's exact marginal coverage probability.
+1. **Exact Maximin Peeling:** Parameterize the maximin LP by the coverage deficit $u = 1 - \lambda \in [0, 1]$ so each pseudonode constraint reads $-\frac{1}{s_z}\sum_{a\in N^-(z)} P_{az} - u \le -\frac{1}{s_z}$ (avoiding catastrophic float64 cancellation for arbitrarily large $s_z$), solve with `HiGHS`, raise a `ValueError` cleanly when $|A| > |\widetilde{D}|$ or $\deg(a)=0$, and peel isolated pseudonodes directly. At optimality, identify the tight bottleneck block $(S_A, B)$ from positive coverage duals and positive-flow transitive closure, record the normalized fractional block $P_{a,z}$ ($\sum_z P_{az}=1$), remove $(S_A, B)$, and repeat until $G'$ is empty.
+2. **Exact Valid Matching Decomposition:** Because the resulting fractional matrix $P \in [0,1]^{|A|\times|\widetilde{D}|}$ satisfies $\sum_z P_{az} = 1$ and $\sum_a P_{az} \le 1$, it lies in the bipartite matching polytope. I decompose $P = \sum_k w_k M_k$ into a convex combination of valid integer matchings $M_k$ via iterative maximum-matching extraction (Birkhoff–von Neumann decomposition) with default iteration budget $\max(2000, (N-1)^2 + 50)$ exceeding the Carathéodory bound. Sampling $M_k$ with probability $w_k$ guarantees **zero collisions** and preserves every vertex's exact marginal coverage probability.
 
-**Verification (`suite2_cks_repair`, `1.109 s`):**
+**Verification (`suite2_cks_repair`, `0.537 s`):**
 - On the 7-vertex counterexample: `line74_min = 1.0`, `line75_min = 0.5`, `exact_lambda = 0.75`, BvN support size `4`, `0` collisions, maximum marginal error `0.0`.
-- Across `50` random Edmonds–Gallai quotient graphs ($|A|\in[3,9]$, $|\widetilde{D}|\in[|A|+1,|A|+5]$, $s_z\in\{1,3,5\}$): `0` total collisions, maximum marginal error `6.661e-16`, and maximum deviation from an independent `HiGHS` global maximin LP `4.118e-08`.
+- Across `50` random Edmonds–Gallai quotient graphs ($|A|\in[3,9]$, $|\widetilde{D}|\in[|A|+1,|A|+5]$, $s_z\in\{1,3,5\}$): `0` total collisions, maximum marginal error `2.942e-15`, and maximum deviation from an independent `HiGHS` global maximin LP `1.110e-16`.
+- Adversarial stress checks (close-gap `D_sizes=[1,2001,1,2003]` and huge `s_z=10^9+1`) both return exact error `0.0`, and `200/200` random feasible graphs decompose with max BvN error `1.110e-15` and `0` crashes (`40x40` BvN: support `1448`, max marginal error `1.062e-15`).
 
 ---
 
@@ -85,11 +86,13 @@ $$\Delta_{\text{cycle}}^* = (L - 1)M - L.$$
 
 For $L = P$, $\Delta_{\text{cycle}}^* = (L-1)^2 - 1 = L^2 - 2L$, strictly below $\Delta_{\text{chain}}^* = (L-1)L$. Both identities were verified symbolically in `SymPy` (`suite1_sympy`). Explicit worst-case gadgets were built and solved to exact optimality with `HiGHS` MILP (`suite3_coverage_and_pof`):
 
-| $(L, P)$ | Vertices | $\mathrm{OPT}_{\text{free}}$ | $\mathrm{OPT}_{\text{with } v}$ | Actual Loss | Bound $(P-1)M$ |
-|---|---:|---:|---:|---:|---:|
-| `(3, 3)` | `11` | `9` | `3` | `6` | `6` |
-| `(3, 4)` | `18` | `16` | `4` | `12` | `12` |
-| `(4, 4)` | `18` | `16` | `4` | `12` | `12` |
+| $(L, P)$ | Vertices (incl. NDDs) | Real Pairs | $\mathrm{OPT}_{\text{free}}$ | $\mathrm{OPT}_{\text{with } v}$ | Actual Loss | Bound $(P-1)M$ |
+|---|---:|---:|---:|---:|---:|---:|
+| `(3, 3)` | `11` | `10` | `9` | `3` | `6` | `6` |
+| `(3, 4)` | `21` | `17` | `16` | `4` | `12` | `12` |
+| `(4, 4)` | `18` | `17` | `16` | `4` | `12` | `12` |
+
+*(For `P > L`, the `P - 1` disjoint `M`-structures are NDD-initiated chains, adding `P - 1` extra NDDs — hence `17 + 1 + 3 = 21` total vertices for `(3, 4)`.)*
 
 ### 2.2 Exact Price of Fairness Separation on the Generalized $L$-Cycle Gadget
 
@@ -180,11 +183,11 @@ In practical registries, a directed 3-cycle $(u,v,w)$ may also contain 1–3 rev
 
 $$\Delta_{\text{recourse}}(p) = 2(1-p)^2\bigl(1 - (1-p)^2\bigr) = 2p(2-p)(1-p)^2.$$
 
-My engine (`enumerate_cycles_and_chains` in [kidney_exchange.py](kidney_exchange.py)) computes the exact expected completed transplants for every 2-cycle, every 3-cycle (exact $2^{|E|}$ bitmask enumeration over the 3 main arcs plus all present reverse chords), and every NDD chain up to length 3, with inhomogeneous arc failure probabilities $p_e$.
+My engine (`enumerate_cycles_and_chains` in [kidney_exchange.py](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/kidney_exchange.py)) computes the exact expected completed transplants for every 2-cycle, every 3-cycle (exact $2^{|E|}$ bitmask enumeration over the 3 main arcs plus all present reverse chords), and every NDD chain up to length 3, with inhomogeneous arc failure probabilities $p_e$.
 
 ### 4.2 Registry-Scale Failure-Aware Benchmarks (25 UNOS-Calibrated Steady-State Pools)
 
-Compatibility pools are generated using the Saidman et al. (2006) incompatibility entry filter and UNOS/APKD steady-state sensitization tiers (`PRA` in `{0.10, 0.55, 0.88}` with probabilities `[0.20, 0.25, 0.55]`), `n_pairs = 45`, `n_altruists = 2`, `n_hospitals = 5`, and inhomogeneous arc failure probabilities $p_e \sim U(0.15, 0.40)$ (`suite5_failure_aware_registry`, `15.269 s`):
+Compatibility pools are generated using the Saidman et al. (2006) incompatibility entry filter and UNOS/APKD steady-state sensitization tiers (`PRA` in `{0.10, 0.55, 0.88}` with probabilities `[0.20, 0.25, 0.55]`), `n_pairs = 45`, `n_altruists = 2`, `n_hospitals = 5`, and inhomogeneous arc failure probabilities $p_e \sim U(0.15, 0.40)$ (`suite5_failure_aware_registry`, `18.529 s`):
 
 | Metric | Value (`25` pools) |
 |---|---:|
@@ -198,24 +201,25 @@ Compatibility pools are generated using the Saidman et al. (2006) incompatibilit
 
 Failure-aware optimization trades `1.32` planned (fragile) transplants per pool for `+1.2082` **expected completed** transplants (`+8.23%`), while remaining donor-free weak-core stable across all `25/25` audited pools.
 
-### 4.3 Unified Failure-Aware + Fair Lotteries (Leximin vs. Nash)
+### 4.3 Unified Failure-Aware + Fair Lotteries (Maximin vs. Nash)
 
-On `12` pools (`n_pairs = 35`, `n_altruists = 2`, `n_hospitals = 5`, `p_e` in `[0.15, 0.40]`), I solve column-generation Leximin LP and Frank–Wolfe Nash social welfare lotteries subject to retaining at least `98%` of maximum failure-aware expected transplants (`suite6_fair_lotteries`, `48.534 s`):
+On `12` pools (`n_pairs = 35`, `n_altruists = 2`, `n_hospitals = 5`, `p_e` in `[0.15, 0.40]`), I solve column-generation single-stage Maximin LP (`objective="maximin"`, maximizing $\min_v q_v$ over coverable pairs, `max_iters=15`) and exact-line-search Frank–Wolfe Nash social welfare lotteries (`scipy.optimize.minimize_scalar` on `[0, 1]`, `max_iters=30`) subject to retaining at least `98%` of maximum failure-aware expected transplants (`suite6_fair_lotteries`, `74.002 s`):
 
 | Mechanism | Mean Exp. Transplants | % of FA Max | Min $q_v$ (Coverable) | Mean High-PRA $q_v$ |
 |---|---:|---:|---:|---:|
 | Deterministic Max-Cardinality | `10.9273` | `92.79%` | `0.0000` (single matching) | `0.5140` |
 | Failure-Aware Max Expected | `11.7761` | `100.00%` | — | — |
-| **Failure-Aware + Leximin Lottery** | `11.6375` | `98.82%` | **`0.3639`** | `0.4765` |
-| **Failure-Aware + Nash Lottery** | `11.6437` | `98.88%` | **`0.2872`** | `0.4870` |
+| **Failure-Aware + Maximin Lottery** | `11.6375` | `98.82%` | **`0.3639`** | `0.4765` |
+| **Failure-Aware + Nash Lottery** | `11.6401` | `98.85%` | **`0.2997`** | `0.4879` |
 
-Both fair lotteries substantially outperform deterministic max-cardinality in expected completed transplants (`+6.50%` Leximin, `+6.56%` Nash) while lifting the worst-off coverable pair's match probability to `0.3639` (Leximin) and `0.2872` (Nash). Notably, because the `98%` expected-transplant floor prioritizes reliability across all coverable pairs, the average match probability restricted solely to high-PRA pairs (`PRA >= 0.75`) is slightly lower than in the deterministic cardinality run (`0.4765` / `0.4870` vs. `0.5140`); explicitly weighting high-PRA priority inside the lottery objective is a straightforward operational extension.
+Both fair lotteries substantially outperform deterministic max-cardinality in expected completed transplants (`+6.50%` Maximin, `+6.52%` Nash) while lifting the worst-off coverable pair's match probability to `0.3639` (Maximin) and `0.2997` (Nash). Notably, because the `98%` expected-transplant floor prioritizes reliability across all coverable pairs, the average match probability restricted solely to high-PRA pairs (`PRA >= 0.75`) is slightly lower than in the deterministic cardinality run (`0.4765` / `0.4879` vs. `0.5140`); explicitly weighting high-PRA priority inside the lottery objective is a straightforward operational extension.
 
 ---
 
 ## Reproducibility & Files
 
-- Core engine: [kidney_exchange.py](kidney_exchange.py)
-- 6-suite verification harness: [verify_kidney_exchange.py](verify_kidney_exchange.py)
-- Raw JSON results (`65.166 s`, exit code `0`): [kidney_exchange_results.json](kidney_exchange_results.json)
-- Compiled PDF paper: [kidney_exchange_theorems.pdf](kidney_exchange_theorems.pdf)
+- Core engine: [kidney_exchange.py](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/kidney_exchange.py)
+- 6-suite verification harness: [verify_kidney_exchange.py](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/verify_kidney_exchange.py)
+- Raw JSON results (`93.368 s`, exit code `0`): [kidney_exchange_results.json](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/kidney_exchange_results.json)
+- Compiled PDF paper: [kidney_exchange_theorems.pdf](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/kidney_exchange_theorems.pdf)
+- Outreach drafts (unsent): [OUTREACH_DRAFTS.md](file:///c:/Users/Nikolas/Downloads/Proofs/kidney_exchange/OUTREACH_DRAFTS.md)

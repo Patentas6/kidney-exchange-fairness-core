@@ -164,8 +164,9 @@ def exact_leximin_bipartite_eg(
     edges: Sequence[Tuple[int, int]],
 ) -> Dict[str, object]:
     """
-    Exact strongly polynomial Dinkelbach / parametric max-flow peeling algorithm
-    for the Edmonds-Gallai bipartite quotient graph G' = (A U D_tilde, E').
+    Exact LP iterative peeling algorithm for bipartite Edmonds-Gallai quotient
+    graphs G' = (A U D_tilde, E') using deficit parameterization u = 1 - lambda
+    for full float64 precision even at large odd-component sizes s_z.
 
     Returns:
       - `lambda_vec`: exact leximin probability for each pseudonode z in D_tilde
@@ -174,10 +175,17 @@ def exact_leximin_bipartite_eg(
       - `blocks`: peeled blocks `(block_A, block_D, lam_val)`
     """
     n_D = len(D_sizes)
+    if n_A > n_D:
+        raise ValueError(f"Infeasible bipartite graph: n_A={n_A} > n_D={n_D}.")
     edges_set = {(int(a), int(d)) for a, d in edges}
     adj_D: List[Set[int]] = [set() for _ in range(n_D)]
+    adj_A: List[Set[int]] = [set() for _ in range(n_A)]
     for a, d in edges_set:
         adj_D[d].add(a)
+        adj_A[a].add(d)
+    for a in range(n_A):
+        if not adj_A[a]:
+            raise ValueError(f"Infeasible bipartite graph: vertex a={a} has degree 0.")
 
     active_A = list(range(n_A))
     active_D = list(range(n_D))
@@ -186,72 +194,121 @@ def exact_leximin_bipartite_eg(
     blocks = []
 
     while active_D:
-        # Check if any active_A remain; if not, every remaining z gets (s_z - 1)/s_z
+        act_A_set = set(active_A)
+        # Peel any pseudonodes with zero remaining incoming neighbors in active_A
+        iso_D = [d for d in active_D if not (adj_D[d] & act_A_set)]
+        if iso_D:
+            for d in iso_D:
+                lam_z[d] = (D_sizes[d] - 1.0) / D_sizes[d]
+            blocks.append(([], sorted(iso_D), -1.0))
+            iso_set = set(iso_D)
+            active_D = [d for d in active_D if d not in iso_set]
+            continue
+
         if not active_A:
             for d in active_D:
                 lam_z[d] = (D_sizes[d] - 1.0) / D_sizes[d]
             blocks.append(([], sorted(active_D), -1.0))
             break
 
-        # Exact Dinkelbach / parametric LP-free max-flow peeling on the active graph.
-        # Find exact maximin lambda* via binary search with s-t max-flow (50 steps -> <1e-14).
-        lo, hi = 0.0, 1.0
-        for _ in range(40):
-            mid = 0.5 * (lo + hi)
-            fv_i, tot_i, _rA, _rD, _fAD = _solve_eg_cut_flow(active_A, active_D, D_sizes, edges_set, mid)
-            if fv_i == tot_i:
-                lo = mid
-            else:
-                hi = mid
-        lam_star = lo
+        if len(active_A) > len(active_D):
+            raise ValueError(f"Infeasible residual graph: |A|={len(active_A)} > |D|={len(active_D)}.")
 
-        # Identify the exact tight subset B* using slightly above-optimal parameter lam_star + eps
-        _fv_i, _tot_i, rA_t, rD_t, _fAD = _solve_eg_cut_flow(active_A, active_D, D_sizes, edges_set, min(1.0, lam_star + 1e-6))
-        act_A_set = set(active_A)
-        # Keep pseudonodes on the SINK side? No: in source-to-sink max-flow, the min-cut
-        # separates source side S from sink side T:
-        #   sum_{a in A \ S} 1 + sum_{z in D cap S} dem_z < sum_{z in D} dem_z
-        #   <=> |A \ S| < sum_{z in D \ S} dem_z.
-        # Since no edge goes from S cap A to D \ S, N^-(D \ S) <= A \ S, so the VIOLATING
-        # subset is B* = active_D \ reachable_D (sink-side D)!
-        sink_D = [active_D[j] for j in range(len(active_D)) if j not in rD_t]
-        B_pos = [d for d in sink_D if D_sizes[d] * lam_star - (D_sizes[d] - 1) > -1e-6]
-        if not B_pos:
-            B_pos = list(active_D)
+        # Exact deficit-parameterized maximin LP: minimize u = 1 - lambda
+        #   s.t. sum_d p_{ad} = 1                       (all a in active_A)
+        #        sum_a p_{ad} <= 1                      (all d in active_D)
+        #        -(1/s_d) * sum_a p_{ad} - u <= -1/s_d  (all d in active_D)
+        #        0 <= p_{ad} <= 1,  0 <= u <= 1
+        nBa, nBd = len(active_A), len(active_D)
+        d_pos = {d: j for j, d in enumerate(active_D)}
+        a_pos = {a: i for i, a in enumerate(active_A)}
+        e_list = [(i, d_pos[d]) for i, a in enumerate(active_A) for d in sorted(adj_A[a]) if d in d_pos]
+        nE = len(e_list)
+        if nE == 0:
+            break
 
-        NB_set: Set[int] = set()
-        for d in B_pos:
-            NB_set |= adj_D[d] & act_A_set
-        block_A = sorted(NB_set)
-        block_D = sorted(B_pos)
+        c_lp = np.zeros(nE + 1, dtype=float)
+        c_lp[nE] = 1.0  # minimize u = 1 - lambda
 
-        # Solve exact block LP ensuring every a in block_A gets row sum == 1,
-        # every d in block_D gets col sum in [max(0, s_d*lam* - (s_d-1)) - eps, 1].
-        if block_A:
-            nBa, nBd = len(block_A), len(block_D)
-            e_list = [(i, j) for i, a in enumerate(block_A) for j, d in enumerate(block_D) if (a, d) in edges_set]
-            nE = len(e_list)
-            A_eq = np.zeros((nBa, nE), dtype=float)
-            b_eq = np.ones(nBa, dtype=float)
-            # Lower bound: -sum_a p_{ad} <= -max(0, s_d*lam* - (s_d-1)) AND upper bound sum_a p_{ad} <= 1
-            A_ub_lb = np.zeros((nBd, nE), dtype=float)
-            b_ub_lb = np.array([-max(0.0, D_sizes[d] * lam_star - (D_sizes[d] - 1)) + 1e-8 for d in block_D], dtype=float)
-            A_ub_up = np.zeros((nBd, nE), dtype=float)
-            b_ub_up = np.ones(nBd, dtype=float)
+        A_eq = np.zeros((nBa, nE + 1), dtype=float)
+        b_eq = np.ones(nBa, dtype=float)
+
+        A_cov = np.zeros((nBd, nE + 1), dtype=float)
+        b_cov = np.array([-1.0 / float(D_sizes[d]) for d in active_D], dtype=float)
+        A_col = np.zeros((nBd, nE + 1), dtype=float)
+        b_col = np.ones(nBd, dtype=float)
+
+        for idx, (i, j) in enumerate(e_list):
+            A_eq[i, idx] = 1.0
+            A_cov[j, idx] = -1.0 / float(D_sizes[active_D[j]])
+            A_col[j, idx] = 1.0
+        A_cov[:, nE] = -1.0
+
+        res_lp = linprog(
+            c_lp,
+            A_ub=np.vstack([A_cov, A_col]),
+            b_ub=np.concatenate([b_cov, b_col]),
+            A_eq=A_eq,
+            b_eq=b_eq,
+            bounds=[(0.0, 1.0)] * (nE + 1),
+            method="highs",
+            options={"primal_feasibility_tolerance": 1e-10, "dual_feasibility_tolerance": 1e-10},
+        )
+        if not res_lp.success:
+            raise ValueError(f"Exact EG maximin LP failed (infeasible graph?): {res_lp.message}")
+
+        u_star = max(0.0, float(res_lp.x[nE]))
+        lam_star = 1.0 - u_star
+        x_p = np.maximum(0.0, res_lp.x[:nE])
+
+        # Exact bottleneck identification via positive coverage duals (complementary slackness)
+        duals_cov = np.maximum(0.0, -res_lp.ineqlin.marginals[:nBd])
+        col_flow = np.zeros(nBd, dtype=float)
+        for idx, (_i, j) in enumerate(e_list):
+            col_flow[j] += x_p[idx]
+        deficits = np.array([(1.0 - col_flow[j]) / float(D_sizes[active_D[j]]) for j in range(nBd)], dtype=float)
+
+        # Prefer strict dual-positive vertices; close under positive-flow edges from N^-(B)
+        B_idx: Set[int] = {j for j in range(nBd) if duals_cov[j] > 1e-12}
+        if not B_idx:
+            # Degenerate dual fallback: vertices tightly attaining u_star
+            tol_u = max(1e-12, 1e-6 * max(u_star, 1e-9))
+            B_idx = {j for j in range(nBd) if abs(deficits[j] - u_star) <= tol_u}
+        if not B_idx:
+            B_idx = set(range(nBd))
+
+        # Transitive closure: if a in active_A has an edge to B_idx, include all d where a sends flow > 1e-13
+        # Wait: only add d that actually carry positive flow from N^-(B_idx) (keeps distinct blocks separated!)
+        changed = True
+        while changed:
+            changed = False
+            block_A_local: Set[int] = set()
+            for j in B_idx:
+                d_glob = active_D[j]
+                for a_glob in (adj_D[d_glob] & act_A_set):
+                    block_A_local.add(a_pos[a_glob])
             for idx, (i, j) in enumerate(e_list):
-                A_eq[i, idx] = 1.0
-                A_ub_lb[j, idx] = -1.0
-                A_ub_up[j, idx] = 1.0
-            A_ub = np.vstack([A_ub_lb, A_ub_up])
-            b_ub = np.concatenate([b_ub_lb, b_ub_up])
-            res_lp = linprog(np.zeros(nE), A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0.0, 1.0), method="highs")
-            assert res_lp.success, f"Block LP failed: {res_lp.message}"
-            for idx, (i, j) in enumerate(e_list):
-                val = max(0.0, float(res_lp.x[idx]))
-                P[block_A[i], block_D[j]] = val
+                if i in block_A_local and j not in B_idx and x_p[idx] > 1e-12:
+                    B_idx.add(j)
+                    changed = True
 
-        for d in block_D:
-            lam_z[d] = max(lam_star, (D_sizes[d] - 1.0) / D_sizes[d])
+        block_A = sorted(active_A[i] for i in block_A_local)
+        block_D = sorted(active_D[j] for j in B_idx)
+
+        for idx, (i, j) in enumerate(e_list):
+            a_glob = active_A[i]
+            d_glob = active_D[j]
+            if i in block_A_local and j in B_idx:
+                P[a_glob, d_glob] = float(x_p[idx])
+
+        # Re-normalize peeled rows inside block_A to exact sum 1.0 (kills ~1e-10 LP drift)
+        for a_glob in block_A:
+            rs = float(P[a_glob, block_D].sum())
+            if rs > 0.0:
+                P[a_glob, block_D] /= rs
+
+        for d_glob in block_D:
+            lam_z[d_glob] = max(lam_star, (D_sizes[d_glob] - 1.0) / D_sizes[d_glob])
         blocks.append((block_A, block_D, lam_star))
 
         rem_A = set(block_A)
@@ -269,7 +326,7 @@ def exact_leximin_bipartite_eg(
 def bvn_valid_matching_decomposition(
     P_in: np.ndarray,
     tol: float = 1e-11,
-    max_iters: int = 1000,
+    max_iters: Optional[int] = None,
 ) -> Dict[str, object]:
     """
     Exact Birkhoff-von Neumann / Lawler-Labetoulle decomposition of a nonnegative
@@ -288,6 +345,9 @@ def bvn_valid_matching_decomposition(
     n_dummy = max(0, nD - nA)
     # Build square (N x N) doubly-stochastic matrix where N = max(nA, nD)
     N = max(nA, nD)
+    if max_iters is None:
+        # Exceed Caratheodory bound (N-1)^2 + 1 for every matrix size N
+        max_iters = max(2000, (N - 1) ** 2 + 50)
     Q = np.zeros((N, N), dtype=float)
     Q[:nA, :nD] = P
     col_def = np.maximum(0.0, 1.0 - Q[:nA, :].sum(axis=0))
@@ -388,11 +448,13 @@ def coverage_loss_bounds(L: int, P: int) -> Dict[str, int]:
 def build_worst_case_cycle_chain_gadget(L: int, P: int) -> Dict[str, object]:
     """
     Explicit tight graph proving coverage loss == (P - 1) * max(L, P) for a chain
-    vertex v: NDD a heads a P-chain, each of v_1..v_{P-1} sits in a disjoint M-cycle,
-    and (a, v_1, ..., v_{P-1}, v) is a P-chain covering previously uncovered v.
+    vertex v: NDD a heads a P-chain, each of v_1..v_{P-1} sits in a disjoint M-structure
+    (M-cycle if L >= P, or NDD-initiated M-chain if P > L), and (a, v_1, ..., v_{P-1}, v)
+    is a P-chain covering previously uncovered v.
     """
     M = max(L, P)
-    # Vertex IDs: 0 = NDD a, 1..P = a's existing P-chain, then (P-1) M-cycles, then v
+    extra_ndds = (P - 1) if P > L else 0
+    # Vertex IDs: 0 = NDD a, 1..P = a's existing P-chain, then (P-1) M-structures, then v, plus extra_ndds if P > L
     cur = 1
     ndd = 0
     old_chain = list(range(cur, cur + P))
@@ -404,6 +466,7 @@ def build_worst_case_cycle_chain_gadget(L: int, P: int) -> Dict[str, object]:
     v_target = cur
     cur += 1
     n_verts = cur
+    n_total_with_ndds = cur + extra_ndds
 
     # Packings: each entry is (real_covered_vertices_tuple, is_chain)
     structures: List[Tuple[int, ...]] = [tuple(old_chain)]
@@ -453,7 +516,9 @@ def build_worst_case_cycle_chain_gadget(L: int, P: int) -> Dict[str, object]:
     return {
         "L": L,
         "P": P,
-        "n_vertices": n_verts,
+        "n_vertices": n_total_with_ndds,
+        "n_real_pairs": n_verts - 1,
+        "extra_ndds": extra_ndds,
         "opt_free": opt_free,
         "opt_with_v": opt_with_v,
         "actual_loss": opt_free - opt_with_v,
@@ -1098,8 +1163,8 @@ def solve_fair_lottery_cg(
     idx_cov = {v: i for i, v in enumerate(cov_list)}
     nC = len(cov_list)
 
-    if objective == "leximin":
-        # Column generation on maximin LP: max lam s.t. sum_k p_k = 1, sum_{k: v in k} p_k >= lam
+    if objective in ("leximin", "maximin"):
+        # Single-stage maximin LP column generation: max lam s.t. sum_k p_k = 1, sum_{k: v in k} p_k >= lam
         for _ in range(max_iters):
             nK = len(col_sets)
             # Vars: [p_0..p_{nK-1}, lam]
@@ -1168,15 +1233,19 @@ def solve_fair_lottery_cg(
             q_new = np.zeros(n_pairs, dtype=float)
             for v in fs:
                 q_new[v] = 1.0
-            # Exact line search on step size gamma in [0, 1]
-            best_g = 0.0
-            best_val = sum(math.log(q_vec[v] + eps_nw) for v in cov_list)
-            for g in np.linspace(0.02, 1.0, 25):
-                val = sum(math.log((1.0 - g) * q_vec[v] + g * q_new[v] + eps_nw) for v in cov_list)
-                if val > best_val:
-                    best_val = val
-                    best_g = float(g)
-            if best_g == 0.0:
+            # Exact 1D convex line search on step size gamma in [0, 1]
+            from scipy.optimize import minimize_scalar
+            base_val = sum(math.log(q_vec[v] + eps_nw) for v in cov_list)
+            qv_sub = np.array([q_vec[v] for v in cov_list], dtype=float)
+            qn_sub = np.array([q_new[v] for v in cov_list], dtype=float)
+            res_ls = minimize_scalar(
+                lambda g: -float(np.sum(np.log((1.0 - g) * qv_sub + g * qn_sub + eps_nw))),
+                bounds=(0.0, 1.0),
+                method="bounded",
+                options={"xatol": 1e-10},
+            )
+            best_g = float(res_ls.x) if (-float(res_ls.fun) > base_val + 1e-12) else 0.0
+            if best_g <= 1e-10:
                 break
             p_vec *= (1.0 - best_g)
             p_vec[k_new] += best_g
